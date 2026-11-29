@@ -1,10 +1,19 @@
 package main
 
-import "net/http"
+import (
+	"net/http"
 
+	_ "github.com/IBT-MERN-STACK/addis-eats-backend/docs" // Blank import registers generated docs
+	httpSwagger "github.com/swaggo/http-swagger"
+)
+
+// @title Addis Eats API
+// @version 1.0
+// @description Food delivery API for Addis Ababa.
+// @host localhost:8080
+// @BasePath /
 type middleware func(http.Handler) http.Handler
 
-// chain applies middleware functions in reverse so the first element runs outermost [7, 23].
 func chain(h http.Handler, m ...middleware) http.Handler {
 	for i := len(m) - 1; i >= 0; i-- {
 		h = m[i](h)
@@ -12,16 +21,12 @@ func chain(h http.Handler, m ...middleware) http.Handler {
 	return h
 }
 
-// routes configures endpoints and wraps the router in the documented middleware chain [4, 22].
-//
-// EXECUTION ORDER (Outermost -> Innermost):
-// 1. recoverPanic  : Catches panics raised anywhere in downstream wrappers/handlers [3, 4].
-// 2. requestID     : Injects correlation ID into context for logging and error envelopes [4, 12].
-// 3. logRequest    : Measures duration and records final HTTP status code [4, 8].
-// 4. secureHeaders : Attaches X-Content-Type-Options, X-Frame-Options, etc [4, 16].
-// 5. enableCORS    : Evaluates Origin whitelist and answers OPTIONS preflights [4, 14, 15].
 func (app *application) routes() http.Handler {
 	mux := http.NewServeMux()
+
+	// Swagger UI Route [8, 23, 24]
+	mux.Handle("GET /swagger/", httpSwagger.WrapHandler)
+
 	mux.HandleFunc("GET /v1/health", app.health)
 	mux.HandleFunc("GET /v1/dishes", app.listDishes)
 	mux.HandleFunc("GET /v1/dishes/{id}", app.showDish)
@@ -53,14 +58,3 @@ func (app *application) health(w http.ResponseWriter, r *http.Request) {
 		},
 	})
 }
-
-
-
-
-
-
-
-
-
-
-

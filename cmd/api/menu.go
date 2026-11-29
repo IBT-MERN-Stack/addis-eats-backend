@@ -8,10 +8,20 @@ import (
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/menu"
 )
 
+// @Summary List dishes
+// @Description Returns a paginated, filterable list of menu items.
+// @Tags dishes
+// @Produce json
+// @Param fasting query bool false "Filter by fasting status"
+// @Param sort query string false "Sort field (name, -name, price, -price)" default(name)
+// @Param page query int false "Page number" default(1)
+// @Param limit query int false "Page size" default(20)
+// @Success 200 {object} DishListResponse
+// @Failure 400 {object} ErrorResponse
+// @Router /v1/dishes [get]
 func (app *application) listDishes(w http.ResponseWriter, r *http.Request) {
 	qs := r.URL.Query()
 
-	// 1. Validate & Clamp Pagination Parameters [9, 10]
 	page, err := readInt(qs, "page", 1)
 	if err != nil || page < 1 {
 		app.badRequest(w, "page must be a positive integer")
@@ -23,9 +33,6 @@ func (app *application) listDishes(w http.ResponseWriter, r *http.Request) {
 		app.badRequest(w, "limit must be a positive integer")
 		return
 	}
-
-	// TEACHING NOTE: Always clamp collection limits using `min(limit, 100)`.
-	// Unbounded limit parameters allow malicious requests to exhaust server memory [10, 17].
 	limit = min(limit, 100)
 
 	fastingVal, fastingOk := readBool(qs, "fasting")
@@ -45,21 +52,18 @@ func (app *application) listDishes(w http.ResponseWriter, r *http.Request) {
 		q.Fasting = &fastingVal
 	}
 
-	// 2. HTTP Caching & Conditional Verification (ETags) [4]
 	etag := app.dishes.ETag(q)
 	w.Header().Set("Cache-Control", "public, max-age=60")
 	w.Header().Set("ETag", etag)
 
-	// Evaluate `If-None-Match` header. If client's cache matches server ETag, return 304 [4].
 	if r.Header.Get("If-None-Match") == etag {
-		w.WriteHeader(http.StatusNotModified) // 304 Not Modified carries zero response body bytes [5]
+		w.WriteHeader(http.StatusNotModified)
 		return
 	}
 
-	// 3. Delegate Pagination & Filtering to Store Layer [11]
 	dishes, total, err := app.dishes.Page(q, page, limit)
 	if err != nil {
-		app.serverError(w, err)
+		app.handleError(w, r, err)
 		return
 	}
 
@@ -73,7 +77,6 @@ func (app *application) listDishes(w http.ResponseWriter, r *http.Request) {
 		filtersMeta["fasting"] = *q.Fasting
 	}
 
-	// 4. Respond with Envelope and Meta Block [11, 17]
 	writeJSON(w, http.StatusOK, envelope{
 		"data": dishes,
 		"meta": map[string]any{
@@ -87,6 +90,14 @@ func (app *application) listDishes(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// @Summary Fetch single dish
+// @Description Fetch details of a specific dish by ID.
+// @Tags dishes
+// @Produce json
+// @Param id path string true "Dish ID"
+// @Success 200 {object} DishResponse
+// @Failure 404 {object} ErrorResponse
+// @Router /v1/dishes/{id} [get]
 func (app *application) showDish(w http.ResponseWriter, r *http.Request) {
 	id, err := readID(r)
 	if err != nil {
@@ -99,7 +110,7 @@ func (app *application) showDish(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, menu.ErrNotFound):
 		app.notFound(w, "dish not found")
 	case err != nil:
-		app.serverError(w, err)
+		app.handleError(w, r, err)
 	default:
 		w.Header().Set("Cache-Control", "public, max-age=60")
 		writeJSON(w, http.StatusOK, envelope{"data": dish})

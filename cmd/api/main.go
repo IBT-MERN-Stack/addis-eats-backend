@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -12,41 +12,72 @@ import (
 )
 
 type config struct {
+	addr    string
+	env     string
 	origins []string
 }
 
 type application struct {
 	config config
-	logger *log.Logger
+	logger *slog.Logger // Replaced *log.Logger with *slog.Logger [3, 26]
 	dishes menu.DishReader
 	orders order.Store
 }
 
 func main() {
-	logger := log.New(os.Stdout, "", log.LstdFlags)
+	env := os.Getenv("ENV")
+	if env == "" {
+		env = "development"
+	}
 
-	// Load allowed CORS origins from environment variable (default to dev frontend) [16]
+	addr := os.Getenv("API_ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+
 	rawOrigins := os.Getenv("CORS_ORIGINS")
 	if rawOrigins == "" {
 		rawOrigins = "http://localhost:3000"
 	}
-	origins := strings.Split(rawOrigins, ",")
+
+	// Configure slog Handler based on environment [6, 8]
+	var handler slog.Handler
+	if env == "development" {
+		handler = slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug})
+	} else {
+		handler = slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})
+	}
+	logger := slog.New(handler)
 
 	app := &application{
-		config: config{origins: origins},
+		config: config{
+			addr:    addr,
+			env:     env,
+			origins: strings.Split(rawOrigins, ","),
+		},
 		logger: logger,
 		dishes: menu.NewMemoryStore(),
 		orders: order.NewMemoryStore(),
 	}
 
 	srv := &http.Server{
-		Addr:         ":8080",
+		Addr:         addr,
 		Handler:      app.routes(),
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  time.Minute,
 	}
 
-	logger.Printf("starting server on %s", srv.Addr)
-	logger.Fatal(srv.ListenAndServe())
+	// Startup log with structured attributes [28]
+	logger.Info(
+		"starting server",
+		"addr", addr,
+		"env", env,
+		"version", "1.0.0",
+	)
+
+	if err := srv.ListenAndServe(); err != nil {
+		logger.Error("server startup failed", "err", err)
+		os.Exit(1)
+	}
 }

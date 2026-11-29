@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -12,19 +13,25 @@ import (
 	"unicode"
 )
 
-// newID generates a cryptographically random 16-byte hex string for request correlation IDs.
+var errInvalidID = errors.New("invalid id format")
+
+type envelope map[string]any
+
+// loggerFrom retrieves the request-scoped *slog.Logger from context.
+// Safe fallback: Returns slog.Default() if context is missing a logger, avoiding nil pointer panics 
+func loggerFrom(r *http.Request) *slog.Logger {
+	if l, ok := r.Context().Value(loggerKey).(*slog.Logger); ok && l != nil {
+		return l
+	}
+	return slog.Default() // Never return nil 
+}
+
 func newID() string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
 }
 
-var errInvalidID = errors.New("invalid id format")
-
-// envelope wraps all JSON outputs into a standardized top-level map [11].
-type envelope map[string]any
-
-// writeJSON standardizes Content-Type headers and JSON encoding across all endpoints.
 func writeJSON(w http.ResponseWriter, status int, data envelope) {
 	js, err := json.Marshal(data)
 	if err != nil {
@@ -40,11 +47,6 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, envelope{"error": map[string]string{"message": message}})
 }
 
-func (app *application) serverError(w http.ResponseWriter, err error) {
-	app.logger.Println("SERVER ERROR:", err)
-	writeError(w, http.StatusInternalServerError, "internal error")
-}
-
 func (app *application) notFound(w http.ResponseWriter, msg string) {
 	writeError(w, http.StatusNotFound, msg)
 }
@@ -53,12 +55,10 @@ func (app *application) badRequest(w http.ResponseWriter, msg string) {
 	writeError(w, http.StatusBadRequest, msg)
 }
 
-// conflict returns HTTP 409 Conflict when a request is valid but contradicts domain state [7, 8].
 func (app *application) conflict(w http.ResponseWriter, msg string) {
 	writeError(w, http.StatusConflict, msg)
 }
 
-// readID validates path parameters (alphanumeric + hyphen, <= 32 chars).
 func readID(r *http.Request) (string, error) {
 	id := r.PathValue("id")
 	if id == "" || len(id) > 32 {
