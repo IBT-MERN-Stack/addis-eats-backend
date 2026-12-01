@@ -13,7 +13,7 @@ var PhoneRx = regexp.MustCompile(`^0[79][0-9]{8}$`)
 func Matches(value string, rx *regexp.Regexp) bool {
 	return rx.MatchString(value)
 }
- 
+
 // In checks if a string exists within a set of allowed values [14].
 func In(value string, list ...string) bool {
 	return slices.Contains(list, value)

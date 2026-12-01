@@ -45,16 +45,25 @@ type patchOrderRequest struct {
 	Status *order.Status `json:"status"`
 }
 
-// @Summary Create food order
-// @Description Places a new food order for delivery in served areas.
-// @Tags orders
-// @Accept json
-// @Produce json
-// @Param request body createOrderRequest true "Order Details"
-// @Success 201 {object} OrderResponse
-// @Failure 400 {object} ErrorResponse
-// @Failure 422 {object} ValidationErrorResponse
-// @Router /v1/orders [post]
+//		@Summary		Create food order
+//		@Description	Places a new food order for delivery in served areas.
+//		@Tags			orders
+//		@Accept			json
+//		@Produce		json
+//		@Param			request	body	createOrderRequest	true	"Order Details"
+//		@SecurityScheme(
+//	    name = "bearerAuth",
+//	    type = SecuritySchemeType.HTTP,
+//	    scheme = "bearer",
+//	    bearerFormat = "JWT",
+//	    in = SecuritySchemeIn.HEADER
+//
+// )
+//
+//	@Success	201	{object}	OrderResponse
+//	@Failure	400	{object}	ErrorResponse
+//	@Failure	422	{object}	ValidationErrorResponse
+//	@Router		/v1/orders [post]
 func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1_048_576)
 
@@ -103,14 +112,14 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, envelope{"data": o})
 }
 
-// @Summary Fetch order details
-// @Description Retrieves an existing order by ID.
-// @Tags orders
-// @Produce json
-// @Param id path string true "Order ID"
-// @Success 200 {object} OrderResponse
-// @Failure 404 {object} ErrorResponse
-// @Router /v1/orders/{id} [get]
+// @Summary		Fetch order details
+// @Description	Retrieves an existing order by ID.
+// @Tags			orders
+// @Produce		json
+// @Param			id	path		string	true	"Order ID"
+// @Success		200	{object}	OrderResponse
+// @Failure		404	{object}	ErrorResponse
+// @Router			/v1/orders/{id} [get]
 func (app *application) showOrder(w http.ResponseWriter, r *http.Request) {
 	id, err := readID(r)
 	if err != nil {
@@ -128,18 +137,18 @@ func (app *application) showOrder(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, envelope{"data": o})
 }
 
-// @Summary Update order status
-// @Description Updates the workflow status of an active order.
-// @Tags orders
-// @Accept json
-// @Produce json
-// @Param id path string true "Order ID"
-// @Param request body patchOrderRequest true "Status Patch"
-// @Success 200 {object} OrderResponse
-// @Failure 400 {object} ErrorResponse
-// @Failure 404 {object} ErrorResponse
-// @Failure 409 {object} ErrorResponse
-// @Router /v1/orders/{id} [patch]
+// @Summary		Update order status
+// @Description	Updates the workflow status of an active order.
+// @Tags			orders
+// @Accept			json
+// @Produce		json
+// @Param			id		path		string				true	"Order ID"
+// @Param			request	body		patchOrderRequest	true	"Status Patch"
+// @Success		200		{object}	OrderResponse
+// @Failure		400		{object}	ErrorResponse
+// @Failure		404		{object}	ErrorResponse
+// @Failure		409		{object}	ErrorResponse
+// @Router			/v1/orders/{id} [patch]
 func (app *application) patchOrder(w http.ResponseWriter, r *http.Request) {
 	id, err := readID(r)
 	if err != nil {

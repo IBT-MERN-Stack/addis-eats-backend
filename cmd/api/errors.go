@@ -64,3 +64,24 @@ func (app *application) handleError(w http.ResponseWriter, r *http.Request, err 
 		app.serverError(w, r, err)
 	}
 }
+
+func (app *application) invalidCredentials(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusUnauthorized, envelope{
+		"error": map[string]any{
+			"message":    "invalid credentials",
+			"request_id": requestIDFrom(r),
+		},
+	})
+}
+
+func (app *application) invalidToken(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("WWW-Authenticate", `Bearer realm="addis-eats-api"`)
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusUnauthorized, envelope{
+		"error": map[string]any{
+			"message":    "invalid or missing authentication token",
+			"request_id": requestIDFrom(r),
+		},
+	})
+}

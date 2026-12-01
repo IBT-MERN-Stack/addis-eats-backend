@@ -15,11 +15,11 @@ var SortFields = []string{"name", "-name", "price", "-price"}
 // STRUCT TAGS (-): Notice `CostSantim` is tagged as `json:"-"`. This ensures internal profit
 // margins or wholesale costs are never leaked over the public JSON network boundary.
 type Dish struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	PriceSantim int   `json:"price_santim"` // Money is represented in integer santim to avoid floating-point errors
-	IsFasting  bool   `json:"is_fasting"`
-	CostSantim int    `json:"-"` // Excluded from public JSON serialization
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	PriceSantim int    `json:"price_santim"` // Money is represented in integer santim to avoid floating-point errors
+	IsFasting   bool   `json:"is_fasting"`
+	CostSantim  int    `json:"-"` // Excluded from public JSON serialization
 }
 
 // Query encapsulates filtering and sorting parameters passed down to the storage layer [11].

@@ -7,8 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/auth"
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/menu"
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/order"
+	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/user"
 )
 
 type config struct {
@@ -22,6 +24,8 @@ type application struct {
 	logger *slog.Logger // Replaced *log.Logger with *slog.Logger [3, 26]
 	dishes menu.DishReader
 	orders order.Store
+	users  user.Store
+	tokens *auth.TokenService
 }
 
 func main() {
@@ -38,6 +42,11 @@ func main() {
 	rawOrigins := os.Getenv("CORS_ORIGINS")
 	if rawOrigins == "" {
 		rawOrigins = "http://localhost:3000"
+	}
+
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		jwtSecret = "supersecretjwtsecret"
 	}
 
 	// Configure slog Handler based on environment [6, 8]
@@ -58,6 +67,8 @@ func main() {
 		logger: logger,
 		dishes: menu.NewMemoryStore(),
 		orders: order.NewMemoryStore(),
+		users:  user.NewMemoryStore(),
+		tokens: auth.NewTokenService(jwtSecret),
 	}
 
 	srv := &http.Server{

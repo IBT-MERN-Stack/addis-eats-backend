@@ -8,17 +8,17 @@ import (
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/menu"
 )
 
-// @Summary List dishes
-// @Description Returns a paginated, filterable list of menu items.
-// @Tags dishes
-// @Produce json
-// @Param fasting query bool false "Filter by fasting status"
-// @Param sort query string false "Sort field (name, -name, price, -price)" default(name)
-// @Param page query int false "Page number" default(1)
-// @Param limit query int false "Page size" default(20)
-// @Success 200 {object} DishListResponse
-// @Failure 400 {object} ErrorResponse
-// @Router /v1/dishes [get]
+// @Summary		List dishes
+// @Description	Returns a paginated, filterable list of menu items.
+// @Tags			dishes
+// @Produce		json
+// @Param			fasting	query		bool	false	"Filter by fasting status"
+// @Param			sort	query		string	false	"Sort field (name, -name, price, -price)"	default(name)
+// @Param			page	query		int		false	"Page number"								default(1)
+// @Param			limit	query		int		false	"Page size"									default(20)
+// @Success		200		{object}	DishListResponse
+// @Failure		400		{object}	ErrorResponse
+// @Router			/v1/dishes [get]
 func (app *application) listDishes(w http.ResponseWriter, r *http.Request) {
 	qs := r.URL.Query()
 
@@ -90,14 +90,14 @@ func (app *application) listDishes(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// @Summary Fetch single dish
-// @Description Fetch details of a specific dish by ID.
-// @Tags dishes
-// @Produce json
-// @Param id path string true "Dish ID"
-// @Success 200 {object} DishResponse
-// @Failure 404 {object} ErrorResponse
-// @Router /v1/dishes/{id} [get]
+// @Summary		Fetch single dish
+// @Description	Fetch details of a specific dish by ID.
+// @Tags			dishes
+// @Produce		json
+// @Param			id	path		string	true	"Dish ID"
+// @Success		200	{object}	DishResponse
+// @Failure		404	{object}	ErrorResponse
+// @Router			/v1/dishes/{id} [get]
 func (app *application) showDish(w http.ResponseWriter, r *http.Request) {
 	id, err := readID(r)
 	if err != nil {

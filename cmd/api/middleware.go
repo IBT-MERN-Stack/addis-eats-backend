@@ -5,7 +5,10 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
+
+	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/auth"
 )
 
 type contextKey string
@@ -13,6 +16,7 @@ type contextKey string
 const (
 	requestIDKey contextKey = "requestID"
 	loggerKey    contextKey = "logger"
+	userKey      contextKey = "user"
 )
 
 func requestIDFrom(r *http.Request) string {
@@ -38,6 +42,11 @@ func (sw *statusWriter) Write(b []byte) (int, error) {
 	n, err := sw.ResponseWriter.Write(b)
 	sw.written += n
 	return n, err
+}
+
+func authenticatedUserFrom(r *http.Request) (*auth.Claims, bool) {
+	claims, ok := r.Context().Value(userKey).(*auth.Claims)
+	return claims, ok
 }
 
 func (app *application) recoverPanic(next http.Handler) http.Handler {
@@ -117,5 +126,28 @@ func (app *application) enableCORS(next http.Handler) http.Handler {
 			}
 		}
 		next.ServeHTTP(w, r)
+	})
+}
+
+// requireAuth validates JWT Bearer tokens on protected routes.
+func (app *application) requireAuth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Add("Vary", "Authorization")
+
+		authHeader := r.Header.Get("Authorization")
+		raw, ok := strings.CutPrefix(authHeader, "Bearer ")
+		if !ok || raw == "" {
+			app.invalidToken(w, r)
+			return
+		}
+
+		claims, err := app.tokens.VerifyAccessToken(raw)
+		if err != nil {
+			app.invalidToken(w, r)
+			return
+		}
+
+		ctx := context.WithValue(r.Context(), userKey, claims)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

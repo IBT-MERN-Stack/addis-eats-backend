@@ -13,6 +13,6 @@ func (p Phone) LogValue() slog.Value {
 	if len(str) < 4 {
 		return slog.StringValue("******")
 	}
-	// Redact all digits except the final 2 digits (e.g. "0911223344" -> "******44") 
+	// Redact all digits except the final 2 digits (e.g. "0911223344" -> "******44")
 	return slog.StringValue("******" + str[len(str)-2:])
 }
