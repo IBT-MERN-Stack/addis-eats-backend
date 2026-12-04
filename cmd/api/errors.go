@@ -85,3 +85,14 @@ func (app *application) invalidToken(w http.ResponseWriter, r *http.Request) {
 		},
 	})
 }
+
+// forbidden emits HTTP 403 Forbidden envelopes when RBAC route permissions fail.
+func (app *application) forbidden(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusForbidden, envelope{
+		"error": map[string]any{
+			"message":    "you do not have permission to perform this action",
+			"request_id": requestIDFrom(r),
+		},
+	})
+}

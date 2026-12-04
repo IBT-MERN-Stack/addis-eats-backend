@@ -14,10 +14,10 @@ type Status int
 
 const (
 	StatusPlaced Status = iota
-	StatusAccepted
-	StatusCooking
-	StatusOnTheWay
+	StatusPreparing
+	StatusDispatched
 	StatusDelivered
+	StatusCancelled
 )
 
 // String satisfies fmt.Stringer to provide human-readable text representations.
@@ -25,14 +25,14 @@ func (s Status) String() string {
 	switch s {
 	case StatusPlaced:
 		return "placed"
-	case StatusAccepted:
-		return "accepted"
-	case StatusCooking:
-		return "cooking"
-	case StatusOnTheWay:
-		return "on_the_way"
+	case StatusPreparing:
+		return "preparing"
+	case StatusDispatched:
+		return "dispatched"
 	case StatusDelivered:
 		return "delivered"
+	case StatusCancelled:
+		return "cancelled"
 	default:
 		return "unknown"
 	}
@@ -42,24 +42,17 @@ func ParseStatus(str string) (Status, error) {
 	switch str {
 	case "placed":
 		return StatusPlaced, nil
-	case "accepted":
-		return StatusAccepted, nil
-	case "cooking":
-		return StatusCooking, nil
-	case "on_the_way":
-		return StatusOnTheWay, nil
+	case "preparing":
+		return StatusPreparing, nil
+	case "dispatched":
+		return StatusDispatched, nil
 	case "delivered":
 		return StatusDelivered, nil
+	case "cancelled":
+		return StatusCancelled, nil
 	default:
 		return Status(-1), fmt.Errorf("invalid status string: %s", str)
 	}
-}
-
-// CanTransitionTo enforces strict unidirectional state progression.
-// TEACHING NOTE: Enforcing order workflow rules prevents illegal state jumps
-// (e.g., moving an order from "delivered" back to "cooking") [8].
-func (s Status) CanTransitionTo(next Status) bool {
-	return next == s+1
 }
 
 // MarshalJSON satisfies json.Marshaler.

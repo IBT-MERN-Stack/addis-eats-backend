@@ -9,14 +9,24 @@ import (
 )
 
 type loginRequest struct {
-	Phone    string `json:"phone"`
-	Password string `json:"password"`
+	Phone    string `json:"phone" example:"0911223344"`
+	Password string `json:"password" example:"Customer123!"`
 }
 
 type refreshRequest struct {
-	RefreshToken string `json:"refresh_token"`
+	RefreshToken string `json:"refresh_token" example:"a1b2c3d4e5f6..."`
 }
 
+// @Summary User Login
+// @Description Authenticates user credentials and returns a short-lived access token paired with a long-lived refresh token.
+// @Tags auth
+// @Accept json
+// @Produce json
+// @Param request body loginRequest true "User Credentials"
+// @Success 200 {object} envelope
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Router /v1/auth/login [post]
 func (app *application) login(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1_048_576)
 
@@ -28,15 +38,13 @@ func (app *application) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Clean telephone formatting
 	req := &createOrderRequest{Phone: in.Phone}
 	req.Normalise()
 	phone := req.Phone
 
 	u, err := app.users.ByPhone(phone)
-
 	if err != nil {
-		// Constant-time defense: Compare against dummy hash if user is missing
+		// Constant-time execution defense: Compare against dummy hash if user does not exist
 		_ = bcrypt.CompareHashAndPassword(user.DummyHash, []byte(in.Password))
 		app.invalidCredentials(w, r)
 		return
@@ -57,6 +65,16 @@ func (app *application) login(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, envelope{"data": pair})
 }
 
+// @Summary Refresh Access Token
+// @Description Rotates a single-use refresh token and returns a fresh access token pair.
+// @Tags auth
+// @Accept json
+// @Produce json
+// @Param request body refreshRequest true "Refresh Token Payload"
+// @Success 200 {object} envelope
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Router /v1/auth/refresh [post]
 func (app *application) refresh(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1_048_576)
 

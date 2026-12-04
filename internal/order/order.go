@@ -9,29 +9,42 @@ import (
 )
 
 var (
+	ErrNotFound      = errors.New("order not found")
 	ErrEmptyOrder = errors.New("order must contain at least one item")
-	ErrNotFound   = errors.New("order not found")
 )
 
-// Order represents an active food delivery order.
 type Order struct {
 	ID          string      `json:"id"`
+	UserID      string      `json:"user_id"`
+	CourierID   string      `json:"courier_id,omitempty"`
 	Area        string      `json:"area"`
-	Phone       string      `json:"phone"`
+	Phone       Phone       `json:"phone"`
 	Items       []menu.Dish `json:"items"`
-	Status      Status      `json:"status"`       // Custom enum type with custom JSON marshaling
-	TotalSantim int         `json:"total_santim"` // Money remains integer santim across calculation and output
-	PlacedAt    time.Time   `json:"placed_at"`
+	TotalSantim int         `json:"total_santim"`
+	Status      Status      `json:"status"`
+	PlacedAt    time.Time   `json:"created_at"`
 }
 
-func New(area, phone string, items []menu.Dish) Order {
+// New constructs a clean, valid Order domain struct bound to the authenticated user ID.
+func New(userID, area, phone string, items []menu.Dish) Order {
 	return Order{
-		Area:   area,
-		Phone:  phone,
-		Items:  items,
-		Status: StatusPlaced,
+		UserID:    userID,
+		Area:      area,
+		Phone:     Phone(phone),
+		Items:     items,
+		Status:    StatusPlaced,
+		PlacedAt:  time.Now().UTC(),
 	}
 }
+
+// Store defines all database operations for the order domain.
+type Store interface {
+	Create(o *Order) error
+	ByID(id string) (Order, error)
+	Page(f Filter, page, limit int) ([]Order, int, error) // Added Page signature
+	UpdateStatus(id string, newStatus Status) (Order, error)
+}
+
 
 // ComputeTotal calculates pricing, 5% service fees, and delivery fees.
 // TEACHING NOTE: Pricing logic is calculated on the server using validated dish data.

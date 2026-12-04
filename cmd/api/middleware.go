@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/auth"
+	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/user"
 )
 
 type contextKey string
@@ -150,4 +151,26 @@ func (app *application) requireAuth(next http.Handler) http.Handler {
 		ctx := context.WithValue(r.Context(), userKey, claims)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+
+// requireRole constructs middleware that verifies user roles using a fail-closed allow-list.
+func (app *application) requireRole(roles ...user.Role) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			claims, ok := authenticatedUserFrom(r)
+			if !ok {
+				app.invalidToken(w, r)
+				return
+			}
+
+			// Fail closed: reject if claims role is not explicitly allowed.
+			if !slices.Contains(roles, user.Role(claims.Role)) {
+				app.forbidden(w, r)
+				return
+			}
+
+			next.ServeHTTP(w, r)
+		})
+	}
 }

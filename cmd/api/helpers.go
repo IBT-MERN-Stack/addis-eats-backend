@@ -18,12 +18,12 @@ var errInvalidID = errors.New("invalid id format")
 type envelope map[string]any
 
 // loggerFrom retrieves the request-scoped *slog.Logger from context.
-// Safe fallback: Returns slog.Default() if context is missing a logger, avoiding nil pointer panics
+// Safe fallback: Returns slog.Default() if context is missing a logger, avoiding nil pointer panics 
 func loggerFrom(r *http.Request) *slog.Logger {
 	if l, ok := r.Context().Value(loggerKey).(*slog.Logger); ok && l != nil {
 		return l
 	}
-	return slog.Default() // Never return nil
+	return slog.Default() // Never return nil 
 }
 
 func newID() string {
@@ -55,13 +55,9 @@ func (app *application) badRequest(w http.ResponseWriter, msg string) {
 	writeError(w, http.StatusBadRequest, msg)
 }
 
-func (app *application) conflict(w http.ResponseWriter, msg string) {
-	writeError(w, http.StatusConflict, msg)
-}
-
 func readID(r *http.Request) (string, error) {
 	id := r.PathValue("id")
-	if id == "" || len(id) > 32 {
+	if id == "" || len(id) > 64 {
 		return "", errInvalidID
 	}
 	for _, c := range id {
