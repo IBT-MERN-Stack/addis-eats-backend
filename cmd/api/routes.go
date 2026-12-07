@@ -9,16 +9,16 @@ import (
 	httpSwagger "github.com/swaggo/http-swagger"
 )
 
-// @title Addis Eats API
-// @version 1.0
-// @description Production food delivery REST API for Addis Ababa built with Go.
-// @contact.name Addis Eats Engineering Team
-// @host localhost:8080
-// @BasePath /
-// @securityDefinitions.apikey bearerAuth
-// @in header
-// @name Authorization
-// @description Enter 'Bearer ' followed by your signed JWT access token.
+//	@title						Addis Eats API
+//	@version					1.0
+//	@description				Production food delivery REST API for Addis Ababa built with Go.
+//	@contact.name				Addis Eats Engineering Team
+//	@host						localhost:8080
+//	@BasePath					/
+//	@securityDefinitions.apikey	bearerAuth
+//	@in							header
+//	@name						Authorization
+//	@description				Enter 'Bearer ' followed by your signed JWT access token.
 
 type middleware func(http.Handler) http.Handler
 
@@ -85,6 +85,7 @@ func (app *application) routes() http.Handler {
 		app.logRequest,
 		app.secureHeaders,
 		app.enableCORS,
+		app.rateLimit,
 	)
 }
 

@@ -3,9 +3,11 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/user"
 	"golang.org/x/crypto/bcrypt"
+	"golang.org/x/time/rate"
 )
 
 type loginRequest struct {
@@ -28,6 +30,14 @@ type refreshRequest struct {
 // @Failure 401 {object} ErrorResponse
 // @Router /v1/auth/login [post]
 func (app *application) login(w http.ResponseWriter, r *http.Request) {
+	// Login throttle: 5 attempts per minute per client key
+	key := "login:" + clientKey(r)
+	limiter := app.limiter.getClient(key, rate.Every(12*time.Second), 5)
+	if !limiter.Allow() {
+		app.rateLimitExceeded(w, r, 60)
+		return
+	}
+
 	r.Body = http.MaxBytesReader(w, r.Body, 1_048_576)
 
 	var in loginRequest

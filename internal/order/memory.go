@@ -20,7 +20,6 @@ func NewMemoryStore() Store {
 	}
 }
 
-
 // newID generates cryptographically random hex IDs (`o-a1b2`).
 // SECURITY NOTE: Avoid sequential integer IDs (1, 2, 3). Sequential IDs create
 // Insecure Direct Object Reference (IDOR) vulnerabilities where attackers iterate through order IDs.
@@ -75,7 +74,6 @@ func (s *MemoryStore) UpdateStatus(id string, newStatus Status) (Order, error) {
 	return *o, nil
 }
 
-
 // Page filters stored orders based on JWT scope and returns the requested page slice.
 func (s *MemoryStore) Page(f Filter, page, limit int) ([]Order, int, error) {
 	s.mu.RLock()
@@ -89,7 +87,7 @@ func (s *MemoryStore) Page(f Filter, page, limit int) ([]Order, int, error) {
 		if f.CourierID != "" && o.CourierID != f.CourierID && o.CourierID != "" {
 			continue
 		}
-		if f.Status != "" && string(o.Status) != f.Status {
+		if f.Status != "" && o.Status.String() != f.Status {
 			continue
 		}
 		filtered = append(filtered, *o)
@@ -121,8 +119,6 @@ func (s *MemoryStore) Page(f Filter, page, limit int) ([]Order, int, error) {
 
 	return filtered[start:end], total, nil
 }
-
-
 
 func isValidTransition(from, to Status) bool {
 	switch from {

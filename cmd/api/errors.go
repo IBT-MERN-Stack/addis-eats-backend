@@ -2,8 +2,10 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"runtime/debug"
+	"time"
 
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/menu"
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/order"
@@ -92,6 +94,19 @@ func (app *application) forbidden(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusForbidden, envelope{
 		"error": map[string]any{
 			"message":    "you do not have permission to perform this action",
+			"request_id": requestIDFrom(r),
+		},
+	})
+}
+func (app *application) rateLimitExceeded(w http.ResponseWriter, r *http.Request, retryAfterSec int) {
+	w.Header().Set("Retry-After", fmt.Sprintf("%d", retryAfterSec))
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Rate-Limit", "2")
+	w.Header().Set("X-Rate-Limit-Remaining", "0")
+	w.Header().Set("X-Rate-Limit-Reset", fmt.Sprintf("%d", time.Now().Add(time.Second*600).Unix()))
+	writeJSON(w, http.StatusTooManyRequests, envelope{
+		"error": map[string]any{
+			"message":    "rate limit exceeded, please try again later",
 			"request_id": requestIDFrom(r),
 		},
 	})

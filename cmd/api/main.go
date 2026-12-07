@@ -26,6 +26,7 @@ type application struct {
 	orders order.Store
 	users  user.Store
 	tokens *auth.TokenService
+	limiter *rateLimiter
 }
 
 func main() {
@@ -69,6 +70,7 @@ func main() {
 		orders: order.NewMemoryStore(),
 		users:  user.NewMemoryStore(),
 		tokens: auth.NewTokenService(jwtSecret),
+		limiter: newRateLimiter(),
 	}
 
 	srv := &http.Server{
