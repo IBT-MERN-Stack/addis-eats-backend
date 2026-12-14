@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/auth"
+	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/menu"
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/order"
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/user"
 )
@@ -49,4 +50,14 @@ func (app *application) canModify(claims *auth.Claims, o order.Order) bool {
 	default:
 		return false
 	}
+}
+
+// canModifyDish evaluates write permissions for restaurant menu assets.
+// Ensures only users holding the 'restaurant' role can upload or alter dish images.
+func (app *application) canModifyDish(claims *auth.Claims, d menu.Dish) bool {
+	if claims == nil {
+		return false
+	}
+
+	return user.Role(claims.Role) == user.RoleRestaurant
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/auth"
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/menu"
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/order"
+	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/storage"
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/user"
 )
 
@@ -27,6 +28,7 @@ type application struct {
 	users  user.Store
 	tokens *auth.TokenService
 	limiter *rateLimiter
+	files storage.Store
 }
 
 func main() {
@@ -50,6 +52,12 @@ func main() {
 		jwtSecret = "supersecretjwtsecret"
 	}
 
+	// Environment configuration for upload storage directory
+	uploadDir := os.Getenv("UPLOAD_DIR")
+	if uploadDir == "" {
+		uploadDir = "./uploads"
+	}
+
 	// Configure slog Handler based on environment [6, 8]
 	var handler slog.Handler
 	if env == "development" {
@@ -71,6 +79,8 @@ func main() {
 		users:  user.NewMemoryStore(),
 		tokens: auth.NewTokenService(jwtSecret),
 		limiter: newRateLimiter(),
+				files:   storage.NewLocalStore(uploadDir), // Instantiate local storage provider
+
 	}
 
 	srv := &http.Server{
@@ -87,6 +97,7 @@ func main() {
 		"addr", addr,
 		"env", env,
 		"version", "1.0.0",
+		"upload_dir", uploadDir,
 	)
 
 	if err := srv.ListenAndServe(); err != nil {

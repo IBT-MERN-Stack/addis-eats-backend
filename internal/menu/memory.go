@@ -14,7 +14,7 @@ type MemoryStore struct {
 	dishes []Dish
 }
 
-// NewMemoryStore initializes the memory store with baseline data.
+// NewMemoryStore initializes the memory store with baseline data for testing and development.
 func NewMemoryStore() DishReader {
 	return &MemoryStore{
 		dishes: []Dish{
@@ -41,24 +41,46 @@ func (s *MemoryStore) ByID(id string) (Dish, error) {
 
 	for _, d := range s.dishes {
 		if d.ID == id {
+			// Compute dynamic API endpoint URL if an image key is linked.
+			if d.ImageKey != "" {
+				d.ImageURL = fmt.Sprintf("/v1/dishes/%s/image", d.ID)
+			}
 			return d, nil
 		}
 	}
 	return Dish{}, ErrNotFound
 }
 
+// SetImage updates a dish record with a new storage key and MIME type.
+func (s *MemoryStore) SetImage(id, key, imageType string) (Dish, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for i, d := range s.dishes {
+		if d.ID == id {
+			s.dishes[i].ImageKey = key
+			s.dishes[i].ImageType = imageType
+			s.dishes[i].ImageURL = fmt.Sprintf("/v1/dishes/%s/image", id)
+			return s.dishes[i], nil
+		}
+	}
+	return Dish{}, ErrNotFound
+}
+
 // Page handles filtering, sorting, and offset windowing inside the store [11].
-// TEACHING NOTE: Never fetch the entire dataset into HTTP handlers and slice in memory.
 // Filtering and pagination belong inside the storage layer so it can be pushed down to SQL databases later [11].
 func (s *MemoryStore) Page(q Query, page, limit int) ([]Dish, int, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	// 1. Apply Filtering
+	// 1. Apply Filtering & Populate Image URLs
 	var filtered []Dish
 	for _, d := range s.dishes {
 		if q.Fasting != nil && d.IsFasting != *q.Fasting {
 			continue
+		}
+		if d.ImageKey != "" {
+			d.ImageURL = fmt.Sprintf("/v1/dishes/%s/image", d.ID)
 		}
 		filtered = append(filtered, d)
 	}
@@ -99,7 +121,6 @@ func (s *MemoryStore) Page(q Query, page, limit int) ([]Dish, int, error) {
 }
 
 // ETag computes a cryptographic hash representing the state of the queried collection [4].
-// TEACHING NOTE: HTTP ETags allow clients to issue conditional requests (If-None-Match).
 // If the collection state hasn't changed, the server can answer 304 Not Modified without sending any body [4, 5].
 func (s *MemoryStore) ETag(q Query) string {
 	dishes, total, _ := s.Page(q, 1, 1000)
@@ -107,7 +128,7 @@ func (s *MemoryStore) ETag(q Query) string {
 	h := sha256.New()
 	h.Write([]byte(fmt.Sprintf("%d-%d", total, len(dishes))))
 	for _, d := range dishes {
-		h.Write([]byte(fmt.Sprintf("%s:%d;", d.ID, d.PriceSantim)))
+		h.Write([]byte(fmt.Sprintf("%s:%d:%s;", d.ID, d.PriceSantim, d.ImageKey)))
 	}
 
 	return fmt.Sprintf(`W/"%x"`, h.Sum(nil)[:8]) // Formatted as weak ETag (W/"...")
