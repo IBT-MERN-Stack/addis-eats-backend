@@ -1,6 +1,8 @@
 package main
 
 import (
+	"time"
+
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/menu"
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/order"
 )
@@ -24,4 +26,12 @@ type ErrorResponse struct {
 
 type ValidationErrorResponse struct {
 	Error map[string]any `json:"error"`
+}
+
+// OrderStatusEvent models real-time order status payloads broadcast over WebSockets.
+type OrderStatusEvent struct {
+	Type      string    `json:"type" example:"order.status"`
+	OrderID   string    `json:"order_id" example:"o-7f3a9c21"`
+	Status    string    `json:"status" example:"preparing"`
+	UpdatedAt time.Time `json:"updated_at"`
 }

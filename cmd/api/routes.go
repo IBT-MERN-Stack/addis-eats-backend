@@ -5,7 +5,6 @@ import (
 
 	_ "github.com/IBT-MERN-STACK/addis-eats-backend/docs"
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/user"
-
 	httpSwagger "github.com/swaggo/http-swagger"
 )
 
@@ -45,10 +44,11 @@ func (app *application) routes() http.Handler {
 	}
 
 	// -------------------------------------------------------------------------
-	// 1. System & OpenAPI Documentation Endpoints
+	// 1. System, Documentation, & Operational Metrics Endpoints
 	// -------------------------------------------------------------------------
 	mux.Handle("GET /swagger/", httpSwagger.WrapHandler)
 	mux.HandleFunc("GET /v1/health", app.health)
+	mux.HandleFunc("GET /v1/metrics", app.metrics)
 
 	// -------------------------------------------------------------------------
 	// 2. Authentication Endpoints (Public)
@@ -57,7 +57,7 @@ func (app *application) routes() http.Handler {
 	mux.HandleFunc("POST /v1/auth/refresh", app.refresh)
 
 	// -------------------------------------------------------------------------
-	// 3. Menu / Dishes Endpoints (Public Read Access)
+	// 3. Menu / Dishes Endpoints
 	// -------------------------------------------------------------------------
 	mux.HandleFunc("GET /v1/dishes", app.listDishes)
 	mux.HandleFunc("GET /v1/dishes/{id}", app.showDish)
@@ -79,11 +79,17 @@ func (app *application) routes() http.Handler {
 	mux.Handle("GET /v1/orders/{id}", authed(app.showOrder))
 	mux.Handle("PATCH /v1/orders/{id}", authed(app.patchOrder))
 
+	// -------------------------------------------------------------------------
+	// 5. Real-Time Streaming Endpoints
+	// -------------------------------------------------------------------------
+	mux.Handle("POST /v1/stream/ticket", authed(app.createStreamTicket))
+	mux.HandleFunc("GET /v1/orders/{id}/stream", app.streamOrderStatus)
+
 	// Fallback route for unmatched URL patterns
 	mux.HandleFunc("/", app.notFoundRoute)
 
 	// Global Middleware Pipeline Execution Order:
-	// recoverPanic -> requestID -> logRequest -> secureHeaders -> enableCORS -> Router
+	// recoverPanic -> requestID -> logRequest -> secureHeaders -> enableCORS -> rateLimit -> Router
 	return chain(
 		mux,
 		app.recoverPanic,
@@ -105,6 +111,16 @@ func (app *application) health(w http.ResponseWriter, r *http.Request) {
 			"status":      "available",
 			"environment": app.config.env,
 			"version":     "v1",
+		},
+	})
+}
+
+func (app *application) metrics(w http.ResponseWriter, r *http.Request) {
+	openConns, droppedTotal := app.hub.Metrics()
+	writeJSON(w, http.StatusOK, envelope{
+		"data": map[string]any{
+			"open_connections": openConns,
+			"dropped_clients":  droppedTotal,
 		},
 	})
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
@@ -17,6 +18,7 @@ import (
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/notify"
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/order"
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/storage"
+	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/stream"
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/user"
 )
 
@@ -34,7 +36,7 @@ type config struct {
 
 type application struct {
 	config   config
-	logger   *slog.Logger // Replaced *log.Logger with *slog.Logger [3, 26]
+	logger   *slog.Logger
 	dishes   menu.DishReader
 	orders   order.Store
 	users    user.Store
@@ -42,7 +44,9 @@ type application struct {
 	limiter  *rateLimiter
 	files    storage.Store
 	notifier notify.Notifier
-	wg       sync.WaitGroup // Tracks background goroutines during graceful shutdown
+	hub      *stream.Hub
+	tickets  *stream.TicketStore
+	wg       sync.WaitGroup
 }
 
 func main() {
@@ -66,7 +70,6 @@ func main() {
 		jwtSecret = "supersecretjwtsecret"
 	}
 
-	// Environment configuration for upload storage directory
 	uploadDir := os.Getenv("UPLOAD_DIR")
 	if uploadDir == "" {
 		uploadDir = "./uploads"
@@ -80,7 +83,7 @@ func main() {
 	smtpPortStr := os.Getenv("SMTP_PORT")
 	smtpPort, _ := strconv.Atoi(smtpPortStr)
 	if smtpPort == 0 {
-		smtpPort = 1025 // Default MailHog SMTP port
+		smtpPort = 1025
 	}
 
 	smtpFrom := os.Getenv("SMTP_SENDER")
@@ -88,7 +91,6 @@ func main() {
 		smtpFrom = "no-reply@addiseats.et"
 	}
 
-	// Configure slog Handler based on environment [6, 8]
 	var handler slog.Handler
 	if env == "development" {
 		handler = slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug})
@@ -97,7 +99,6 @@ func main() {
 	}
 	logger := slog.New(handler)
 
-	// Initialize Notification provider
 	var notifier notify.Notifier
 	smtpNotifier, err := notify.NewSMTPNotifier(smtpHost, smtpPort, os.Getenv("SMTP_USER"), os.Getenv("SMTP_PASS"), smtpFrom, logger)
 	if err != nil {
@@ -123,8 +124,10 @@ func main() {
 		users:    user.NewMemoryStore(),
 		tokens:   auth.NewTokenService(jwtSecret),
 		limiter:  newRateLimiter(),
-		files:    storage.NewLocalStore(uploadDir), // Instantiate local storage provider
+		files:    storage.NewLocalStore(uploadDir),
 		notifier: notifier,
+		hub:      stream.NewHub(),
+		tickets:  stream.NewTicketStore(),
 	}
 
 	srv := &http.Server{
@@ -135,7 +138,6 @@ func main() {
 		IdleTimeout:  time.Minute,
 	}
 
-	// Listen for termination signals for graceful shutdown
 	shutdownError := make(chan error, 1)
 
 	go func() {
@@ -153,13 +155,11 @@ func main() {
 			return
 		}
 
-		// Wait for in-flight background goroutines to finish
 		logger.Info("completing background tasks...")
 		app.wg.Wait()
 		shutdownError <- nil
 	}()
 
-	// Startup log with structured attributes [28]
 	logger.Info(
 		"starting server",
 		"addr", addr,
@@ -168,7 +168,8 @@ func main() {
 		"upload_dir", uploadDir,
 	)
 
-	if err := srv.ListenAndServe(); err != nil {
+	err = srv.ListenAndServe()
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Error("server startup failed", "err", err)
 		os.Exit(1)
 	}

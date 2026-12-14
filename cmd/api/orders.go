@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/delivery"
 	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/menu"
@@ -119,7 +120,7 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 	orderID := o.ID
 	totalFormatted := fmt.Sprintf("%.2f", float64(o.TotalSantim)/100.0)
 	customerPhone := string(o.Phone)
-	area := o.Area
+	orderArea := o.Area
 
 	app.background(func(ctx context.Context) {
 		n := notify.Notification{
@@ -134,7 +135,7 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 				"CustomerName": "Valued Customer",
 				"Restaurant":   "Addis Eats Kitchen",
 				"TotalETB":     totalFormatted,
-				"Area":         area,
+				"Area":         orderArea,
 			},
 		}
 
@@ -256,7 +257,7 @@ func (app *application) listOrders(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary		Update order status
-// @Description	Updates order status. Evaluates state transitions and object ownership.
+// @Description	Updates order status, evaluates state transitions and object ownership, and streams real-time updates via WebSockets.
 // @Tags			orders
 // @Accept			json
 // @Produce		json
@@ -310,6 +311,17 @@ func (app *application) patchOrder(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		app.handleError(w, r, err)
 		return
+	}
+
+	// Trigger Real-Time WebSocket Push: Broadcast event payload to the order owner
+	eventPayload, err := json.Marshal(OrderStatusEvent{
+		Type:      "order.status",
+		OrderID:   updatedOrder.ID,
+		Status:    updatedOrder.Status.String(),
+		UpdatedAt: time.Now().UTC(),
+	})
+	if err == nil {
+		app.hub.ToUser(updatedOrder.UserID, eventPayload)
 	}
 
 	w.Header().Set("Cache-Control", "no-store")
