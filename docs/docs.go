@@ -15,6 +15,98 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/v1/auth/login": {
+            "post": {
+                "description": "Authenticates user credentials and returns a short-lived access token paired with a long-lived refresh token.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "User Login",
+                "parameters": [
+                    {
+                        "description": "User Credentials",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/main.loginRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/main.envelope"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/main.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/main.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/auth/refresh": {
+            "post": {
+                "description": "Rotates a single-use refresh token and returns a fresh access token pair.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Refresh Access Token",
+                "parameters": [
+                    {
+                        "description": "Refresh Token Payload",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/main.refreshRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/main.envelope"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/main.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/main.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/v1/dishes": {
             "get": {
                 "description": "Returns a paginated, filterable list of menu items.",
@@ -105,9 +197,174 @@ const docTemplate = `{
                 }
             }
         },
-        "/v1/orders": {
+        "/v1/dishes/{id}/image": {
+            "get": {
+                "description": "Serves a dish image by dish ID.",
+                "produces": [
+                    "image/jpeg",
+                    "image/png",
+                    "image/webp"
+                ],
+                "tags": [
+                    "dishes"
+                ],
+                "summary": "Serve Dish Image",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Dish ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/main.ErrorResponse"
+                        }
+                    }
+                }
+            },
             "post": {
-                "description": "Places a new food order for delivery in served areas.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "description": "Uploads a dish image (JPEG, PNG, WebP). Restricted to restaurant accounts.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "dishes"
+                ],
+                "summary": "Upload Dish Image",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Dish ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "Image File (JPEG, PNG, WebP, max 5MB)",
+                        "name": "image",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/main.DishResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/main.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/main.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/main.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/main.ErrorResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/main.ValidationErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/orders": {
+            "get": {
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "description": "Returns a paginated list of orders scoped automatically by JWT caller claims.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "orders"
+                ],
+                "summary": "List orders",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Filter by order status",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Page number",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/main.DishListResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/main.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "description": "Places a new food order. Restricted to customers. User identity is bound directly from verified JWT claims and triggers an asynchronous order confirmation notification.",
                 "consumes": [
                     "application/json"
                 ],
@@ -120,7 +377,7 @@ const docTemplate = `{
                 "summary": "Create food order",
                 "parameters": [
                     {
-                        "description": "Order Details",
+                        "description": "Order Placement Payload",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -142,6 +399,18 @@ const docTemplate = `{
                             "$ref": "#/definitions/main.ErrorResponse"
                         }
                     },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/main.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/main.ErrorResponse"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -153,7 +422,12 @@ const docTemplate = `{
         },
         "/v1/orders/{id}": {
             "get": {
-                "description": "Retrieves an existing order by ID.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "description": "Fetches order details by ID. Enforces BOLA protection; unowned orders return 404 Not Found to prevent ID enumeration.",
                 "produces": [
                     "application/json"
                 ],
@@ -177,6 +451,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/main.OrderResponse"
                         }
                     },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/main.ErrorResponse"
+                        }
+                    },
                     "404": {
                         "description": "Not Found",
                         "schema": {
@@ -186,7 +466,12 @@ const docTemplate = `{
                 }
             },
             "patch": {
-                "description": "Updates the workflow status of an active order.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "description": "Updates order status. Evaluates state transitions and object ownership.",
                 "consumes": [
                     "application/json"
                 ],
@@ -206,7 +491,7 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "description": "Status Patch",
+                        "description": "Status Patch Payload",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -224,6 +509,12 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/main.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/main.ErrorResponse"
                         }
@@ -300,24 +591,51 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "area": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Bole"
                 },
                 "dish_ids": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "example": [
+                        "d1",
+                        "d2"
+                    ]
                 },
                 "phone": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "0911223344"
+                }
+            }
+        },
+        "main.envelope": {
+            "type": "object",
+            "additionalProperties": {}
+        },
+        "main.loginRequest": {
+            "type": "object",
+            "properties": {
+                "password": {
+                    "type": "string",
+                    "example": "Customer123!"
+                },
+                "phone": {
+                    "type": "string",
+                    "example": "0911223344"
                 }
             }
         },
         "main.patchOrderRequest": {
+            "type": "object"
+        },
+        "main.refreshRequest": {
             "type": "object",
             "properties": {
-                "status": {
-                    "$ref": "#/definitions/order.Status"
+                "refresh_token": {
+                    "type": "string",
+                    "example": "a1b2c3d4e5f6..."
                 }
             }
         },
@@ -325,6 +643,10 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "id": {
+                    "type": "string"
+                },
+                "image_url": {
+                    "description": "Dynamically generated public GET URL; omitted when no image exists",
                     "type": "string"
                 },
                 "is_fasting": {
@@ -345,6 +667,12 @@ const docTemplate = `{
                 "area": {
                     "type": "string"
                 },
+                "courier_id": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -357,20 +685,14 @@ const docTemplate = `{
                 "phone": {
                     "type": "string"
                 },
-                "placed_at": {
-                    "type": "string"
-                },
                 "status": {
-                    "description": "Custom enum type with custom JSON marshaling",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/order.Status"
-                        }
-                    ]
+                    "$ref": "#/definitions/order.Status"
                 },
                 "total_santim": {
-                    "description": "Money remains integer santim across calculation and output",
                     "type": "integer"
+                },
+                "user_id": {
+                    "type": "string"
                 }
             }
         },
@@ -385,10 +707,10 @@ const docTemplate = `{
             ],
             "x-enum-varnames": [
                 "StatusPlaced",
-                "StatusAccepted",
-                "StatusCooking",
-                "StatusOnTheWay",
-                "StatusDelivered"
+                "StatusPreparing",
+                "StatusDispatched",
+                "StatusDelivered",
+                "StatusCancelled"
             ]
         }
     }
@@ -400,7 +722,6 @@ var SwaggerInfo = &swag.Spec{
 	Host:             "",
 	BasePath:         "",
 	Schemes:          []string{},
-    
 	Title:            "",
 	Description:      "",
 	InfoInstanceName: "swagger",
